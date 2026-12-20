@@ -608,7 +608,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
           </div>
           <div class="honesty-item">
             <h3>Bring your own model</h3>
-            <p>Eval uses Anthropic, OpenAI, or local Ollama. Plugpass itself sends nothing anywhere — a cloud eval talks only to the provider you picked.</p>
+            <p>Eval uses Anthropic, OpenAI, local Ollama, or any OpenAI-compatible endpoint. Plugpass itself sends nothing anywhere — a cloud eval talks only to the provider you picked.</p>
           </div>
           <div class="honesty-item">
             <h3>Free and open source (MIT)</h3>
@@ -619,6 +619,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
           <h3>Using the model eval (L4)</h3>
           <ul>
             <li><b>Run it</b> — <code>npx plugpass check --eval -- &lt;server command&gt;</code></li>
+            <li><b>Almost any provider</b> — <code>--eval-base-url</code> points the eval at any OpenAI-compatible endpoint: Groq, OpenRouter, Mistral, DeepSeek, xAI, Gemini, or a local LM Studio / llama.cpp server.</li>
             <li><b>Local Ollama</b> — nothing to set up: if Ollama is running a tool-capable model, <code>--eval</code> just works.</li>
             <li><b>Anthropic</b> — set <code>ANTHROPIC_API_KEY</code> in your environment.</li>
             <li><b>OpenAI</b> — set <code>OPENAI_API_KEY</code> in your environment.</li>
