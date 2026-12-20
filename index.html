@@ -218,7 +218,6 @@ summary{list-style:none;display:flex;align-items:center;justify-content:space-be
 summary::-webkit-details-marker{display:none}
 details:first-child summary{padding-top:.27rem}
 summary .icon{width:1.28rem;height:1.28rem}
-details[open] .vertical{display:none}
 details[open] .icon{color:var(--red)}
 details p{padding:0 1.6rem 1.4rem 0}
 footer{border-top:1px solid var(--line);padding:2rem 0 2.6rem;font-size:.93rem;letter-spacing:-.01em;color:var(--muted)}
@@ -274,7 +273,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
   .diagram{width:min(100%,21.8rem);align-self:center}
   .diagram .labels{font-size:19px}
   .diagram .labels .identified{font-size:18px}
-  .terminal{--pad:1rem;box-shadow:0 2px 0 var(--ink);border-radius:10px}
+  .terminal{--pad:1rem;box-shadow:0 2px 0 var(--ink),0 16px 30px -18px rgba(25,24,19,.28);border-radius:10px}
   .bar{gap:.4rem;min-height:3.2rem;padding-inline:.85rem .55rem}
   .term-title .icon{width:1.13rem;height:1.13rem}
   .enhanced .term-title{gap:.35rem;margin-right:.38rem}
@@ -341,9 +340,37 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
   .terminal{--pad:.82rem}
 }
 
+/* Entrance & Scroll Motion, Modern Micro-interactions (polish pass)
+   Reveal states exist only under html.motion, which the reveal script
+   sets solely when the visitor has NOT asked for reduced motion.
+   Without JS — or with reduced motion — every element is simply visible. */
+html{scroll-behavior:smooth}
+section[id]{scroll-margin-top:1.25rem}
+a:focus-visible{outline:3px solid var(--red);outline-offset:3px;border-radius:2px}
+.mast-nav a{position:relative;padding-block:.25rem}
+.mast-nav a:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--hot);transform:scaleX(0);transform-origin:left center;transition:transform .32s var(--ease)}
+.mast-nav a:hover:after,.mast-nav a:focus-visible:after{transform:scaleX(1)}
+.terminal{box-shadow:0 3px 0 var(--ink),0 26px 48px -24px rgba(25,24,19,.30)}
+.install-line{box-shadow:0 2px 0 var(--ink)}
+summary .icon{transition:transform .35s var(--ease)}
+details[open] summary .icon{transform:rotate(45deg)}
+footer a,.honesty-item a,.model-setup a,.audit a,.license a{transition:color .2s var(--ease)}
+html.motion .rv{opacity:0;transform:translateY(16px)}
+html.motion .rv.rv-in{opacity:1;transform:none;transition:opacity .8s var(--ease),transform .8s var(--ease)}
+html.motion .lead>*:nth-child(2).rv-in{transition-delay:.08s}
+html.motion .lead>*:nth-child(3).rv-in{transition-delay:.16s}
+html.motion .lead>*:nth-child(4).rv-in{transition-delay:.24s}
+html.motion .layers>div:nth-child(2).rv-in{transition-delay:.05s}
+html.motion .layers>div:nth-child(3).rv-in{transition-delay:.1s}
+html.motion .layers>div:nth-child(4).rv-in{transition-delay:.15s}
+html.motion .layers>div:nth-child(5).rv-in{transition-delay:.2s}
+html.motion .layers>div:nth-child(6).rv-in{transition-delay:.25s}
+html.motion .layers>div:nth-child(7).rv-in{transition-delay:.3s}
+
 /* Reduced Motion & Print: Still, Fully Readable Document */
 @media(prefers-reduced-motion:reduce),print{
   *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .rv{opacity:1!important;transform:none!important}
   .copy:hover,#replay:hover svg{transform:none}
   .selectors,.actions,.progress{display:none}
   .runs{display:block!important}
@@ -1026,6 +1053,34 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
     if (!staticPreference.matches) { setControls(true); readRun(active); }
   });
   try { mode(); } catch (err) { still(); }
+})();
+</script>
+
+<script>
+(() => {
+  'use strict';
+  // Entrance & scroll reveal (polish pass). Runs only when the visitor
+  // has not asked for reduced motion; otherwise — and without JS — the
+  // page is fully visible with no hidden states at all. Elements get a
+  // gentle fade-rise as they first enter the viewport, once each.
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (mq.matches || !('IntersectionObserver' in window)) return;
+  const targets = document.querySelectorAll(
+    '.hero .lead>*,.diagram,.terminal,.demo-note,' +
+    '.section:not(.guide),.guide .intro,.layers>div,footer'
+  );
+  if (targets.length === 0) return;
+  document.documentElement.classList.add('motion');
+  targets.forEach((el) => el.classList.add('rv'));
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('rv-in');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
+  targets.forEach((el) => io.observe(el));
 })();
 </script>
 </body>
