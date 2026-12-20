@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf8f0">
+<meta name="description" content="Plugpass is a free, open-source CLI that checks your MCP server, names the layer that broke, and tests whether a real AI in a real host can actually call its tools.">
+<title>Plugpass — Find the layer that broke.</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg fill='%23fc4827'%3E%3Cpath d='M2 8.7 17.8 1l15.8 7.7-15.8 7.8Z'/%3E%3Cpath d='m2 14.8 5.1-2.5 10.7 5.3 10.7-5.3 5.1 2.5-15.8 7.9Z' transform='translate(-1.5 2.3)'/%3E%3Cpath d='m2 23.5 5.1-2.6 10.7 5.4 10.7-5.4 5.1 2.6-15.8 7.9Z' transform='translate(0 2.6)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=DM+Sans:wght@400;500;600;700;800&amp;family=Fraunces:ital,opsz,wght@0,72,450;1,72,450&amp;display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --paper:#faf8f0; --cream:#fffdf5; --ink:#191813; --hot:#fc4827; --red:#b62b10;
+  --muted:#595852; --line:#d5d2c7; --soft:#f1eee3;
+  --pass:#216340; --mint:#e4efe3; --blush:#ffe3d9;
+  --serif:'Fraunces',Georgia,'Times New Roman',serif;
+  --mono:'DM Mono','SFMono-Regular',Consolas,'Liberation Mono',monospace;
+  --sans:'DM Sans',Arial,Helvetica,sans-serif;
+  --ease:cubic-bezier(.21,.78,.21,1); --pop:cubic-bezier(.18,1.35,.48,1);
+  --gutter:clamp(1.25rem,6vw,6.5rem);
+}
+*{box-sizing:border-box}
+html{font-size:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,dl,dd,figure,ul,li{margin:0}
+h1,h2{font:450 1em/1 var(--serif);letter-spacing:-.055em;text-wrap:balance}
+em{font-family:var(--serif);font-weight:450}
+code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none}
+button,summary{color:inherit;cursor:pointer;touch-action:manipulation}
+button{font:inherit;border:0;background:none;padding:0;border-radius:0}
+button:focus-visible,summary:focus-visible,code:focus-visible{outline:3px solid var(--red);outline-offset:4px}
+button,summary{-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+[hidden]{display:none!important}
+svg{display:block;flex-shrink:0}
+::selection{background:#ffccba;color:var(--ink)}
+.wrap{width:min(calc(100% - 2 * var(--gutter)),72rem);margin-inline:auto}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.glyphs{position:absolute;width:0;height:0;overflow:hidden}
+.icon{width:1.18em;height:1.18em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Masthead & Footer */
+.mast,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mast{height:5.1rem;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:.34em;font-size:1.85rem;line-height:1;letter-spacing:-.065em;font-weight:800}
+.mark{width:1.17em;height:1.17em;color:var(--hot)}
+.license{display:flex;align-items:center;gap:.75rem;color:var(--muted);font:400 .84375rem/1.3 var(--mono);letter-spacing:-.02em}
+.license b{border:1px solid #aba99f;border-radius:5px;font-size:.8125rem;letter-spacing:.025em;font-weight:500;line-height:1;padding:.32em .51em;color:var(--ink)}
+
+/* Hero + Synchronized Isometric 7-Layer Stack Diagram */
+.hero{display:grid;grid-template-columns:1.22fr 1fr;align-items:center;gap:1.25rem;padding:clamp(1.9rem,3vw,3rem) 0 clamp(2.25rem,3.15vw,3rem)}
+.hero h1{font-size:clamp(3.5rem,6.9vw,5.85rem);line-height:.97;letter-spacing:-.052em;margin:0 0 .24em -.041em}
+.hero h1 em{color:var(--hot);letter-spacing:-.054em}
+.hero p{max-width:33rem;color:#3d3b35;font-size:clamp(1.0625rem,1.45vw,1.22rem);line-height:1.5;letter-spacing:-.018em;text-wrap:pretty}
+.hero-cmd{margin-top:1.35rem;max-width:35rem}
+
+.diagram{min-width:0;width:100%;height:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+.diagram .labels{font:400 15px var(--mono);fill:var(--muted);stroke:none}
+.diagram .identified{font-weight:500;fill:var(--red)}
+.diagram .leaders{stroke:#89877e;stroke-width:1;stroke-dasharray:3 3;fill:none}
+.diagram .travels{transform:translate(-42px,18px);transition:transform .72s var(--ease)}
+.diagram .seat{transition:transform .72s var(--ease)}
+.diagram .lit,.diagram .seated,.diagram .signal,.diagram .rays{transition:opacity .35s var(--ease)}
+.diagram .seated{opacity:0}
+.repaired .diagram .terminal-mark{stroke:var(--hot)}
+.diagram .signal{transition:transform .72s var(--ease)}
+.repaired .diagram .travels{transform:translate(0,0)}
+.repaired .diagram .seat{transform:translateY(-7px)}
+.repaired .diagram .signal{transform:translateY(-18px)}
+.repaired .diagram .lit,.repaired .diagram .rays{opacity:0}
+.repaired .diagram .seated{opacity:1}
+.found .diagram .fault{animation:jolt .58s var(--ease)}
+.found .diagram .rays{animation:spark .56s var(--pop);transform-origin:60px 208px}
+@keyframes jolt{0%,100%{transform:translate(0,0)}34%{transform:translate(-12px,5px)}}
+@keyframes spark{0%{transform:scale(.45);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* Terminal Paper Stage */
+.terminal{--pad:clamp(1.35rem,2.5vw,2.15rem);border:1.5px solid var(--ink);border-radius:14px;overflow:hidden;overflow:clip;background:var(--cream);box-shadow:0 3px 0 var(--ink)}
+.bar,.term-title,.selectors,.actions,.action,.pick,.copy,.install-line,.result-note{display:flex;align-items:center}
+.bar{min-height:3.65rem;gap:1.4rem;background:var(--soft);padding:0 var(--pad);border-bottom:1px solid var(--line);font-size:.925rem;font-weight:600;letter-spacing:-.01em}
+.term-title{font-family:var(--sans);font-size:1rem;font-weight:700;gap:.625rem;letter-spacing:-.025em;white-space:nowrap}
+.term-title .icon{width:1.35rem;height:1.35rem;stroke-width:2.1}
+.selectors{align-self:stretch;gap:.4rem;position:relative;padding-left:1.33rem}
+.selectors:before{content:"";position:absolute;left:0;height:1.2rem;border-left:1px solid #c3c0b5}
+.pick{position:relative;align-self:stretch;justify-content:center;gap:.56rem;color:var(--muted);padding:0 .88rem;font-weight:500;white-space:nowrap;letter-spacing:inherit}
+.pick[aria-pressed=true]{color:var(--ink);font-weight:700}
+.pick:after{content:"";position:absolute;inset:auto 0 -1px;background:currentColor;height:2px;opacity:0;transform:scaleX(.4);transition:opacity .2s,transform .3s var(--ease)}
+.pick[aria-pressed=true]:after{opacity:1;transform:scaleX(1)}
+.status{width:.59rem;aspect-ratio:1;border-radius:50%;display:inline-block;background:var(--hot)}
+.pick:last-child .status{background:#398257}
+.pick[aria-pressed=false] .status{background:transparent;border:1.5px solid #939086}
+.pick:focus-visible,.action:focus-visible{outline-offset:-2px}
+.actions{margin-left:auto;gap:1.38rem}
+.action{min-height:44px;gap:.44rem;font-weight:600;letter-spacing:inherit}
+.action .icon{width:1.16rem;height:1.16rem;stroke-width:2}
+#pause .icon{width:1.03rem;height:1.03rem}
+.action:hover,.pick:hover,summary:hover{color:var(--red)}
+#replay:hover svg{transform:rotate(-28deg)}
+#replay svg{transition:transform .32s var(--ease)}
+.progress{height:2px;position:relative;margin-bottom:-2px;z-index:1;pointer-events:none;transform-origin:left center;background:var(--hot);transform:scaleX(0)}
+.repaired .progress{background:var(--pass)}
+.runs{position:relative;isolation:isolate}
+.run{padding:1.65rem var(--pad) 0;min-width:0;display:flex;flex-direction:column}
+.run h3{font:600 1.0625rem var(--sans);margin:0 0 1.1rem}
+.run+.run{border-top:1px solid var(--line)}
+.prompt{display:flex;gap:.82em;align-items:baseline;font:500 clamp(.9375rem,1.3vw,1.0625rem)/1.5 var(--mono);margin:0 0 .8rem;letter-spacing:-.025em}
+.prompt:before,.install-line:before{content:"$";color:var(--red);font-weight:500;flex:none}
+.cmd{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.typing .cmd:after{content:"";vertical-align:-.1em;display:inline-block;background:var(--hot);width:.55em;height:1.1em;margin:0 0 0 .15em}
+.stray,.fix{display:flex;gap:1rem;align-items:center;margin-bottom:1rem;min-height:2.1rem}
+.offender{font:500 .975rem/1.5 var(--mono);letter-spacing:-.02em;color:var(--red);isolation:isolate;position:relative;display:inline-block;padding:.16em .46em .19em;margin-left:-.12em;white-space:nowrap}
+.offender:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:3px;background:var(--blush);box-shadow:inset 0 -2px 0 var(--hot);transform:rotate(-.65deg);transform-origin:left center}
+.annotation{display:flex;align-items:center;gap:.7rem;line-height:1.22;color:var(--red)}
+.annotation em,.fix em{font-size:1.12rem;letter-spacing:-.025em}
+.swoop{width:3.05rem;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fix{align-items:center;color:var(--pass);font-size:.98rem;gap:.67rem}
+.fix .icon{width:1.32rem;height:1.32rem}
+.fix code{font-size:.9em}
+.result-set{display:flex;flex:1;flex-direction:column;justify-content:space-between}
+.enhanced .fixed .finding{align-content:center;flex-grow:1}
+.finding,.verdict,.summary{font-family:var(--mono);font-variant-ligatures:none;overflow-wrap:anywhere;letter-spacing:-.015em}
+.finding{font-size:clamp(.875rem,1.11vw,.9375rem);line-height:1.55;white-space:pre-wrap;margin:0 calc(-1 * var(--pad));padding:.615rem var(--pad);border-top:1px solid #e7e4d9}
+.finding.bad{background:#fff1e9;box-shadow:inset 3px 0 var(--hot)}
+.finding.split{display:grid;grid-template-columns:14ch 7ch minmax(0,1fr);align-items:baseline;white-space:normal}
+.layer{font-weight:500;letter-spacing:-.035em}
+.grade{position:relative;isolation:isolate;justify-self:start;white-space:normal;font-size:.89em;font-weight:500;line-height:1.4;color:var(--pass);letter-spacing:.035em}
+.grade:before{content:"";background:var(--mint);border-radius:4px;position:absolute;inset:-.1em -.45em -.13em;z-index:-1}
+.bad .grade{color:var(--red)}
+.bad .grade:before{background:#ffdbce}
+.reading{color:#45443c}
+.bad .reading{color:var(--ink)}
+.match{color:var(--red);font-weight:500}
+.conclusion{margin:0 calc(-1 * var(--pad));padding:1.15rem var(--pad) 1.22rem;position:relative;color:var(--red);background:#ffebe2;border-top:1px solid #f1c4b4}
+.fixed .conclusion{color:var(--pass);border-color:#c5d7c7;background:#eaf3e8}
+.result-note{gap:1rem}
+.result-note>.icon{width:2.3rem;height:2.3rem;stroke-width:1.65}
+.verdict{font-size:clamp(.935rem,1.28vw,1.0625rem);font-weight:500;line-height:1.45}
+.summary{font-size:clamp(.8125rem,1.07vw,.90625rem);color:#48463e;margin-top:.23rem;line-height:1.48}
+.enhanced .runs{display:grid;grid-template-columns:minmax(0,1fr)}
+.enhanced .run{grid-area:1/1;border-top:0}
+.enhanced .run h3{display:none}
+.enhanced .run[aria-hidden=true]{visibility:hidden;pointer-events:none}
+.enhanced .run[aria-hidden=false]{z-index:1}
+.enhanced .fixed .finding{padding-block:.9rem}
+.enhanced .fixed .fix{margin:0 calc(-1 * var(--pad)) 0;padding:.65rem var(--pad) 1.35rem}
+.enhanced .run .pending{opacity:0}
+.enhanced .finding.pending{opacity:1;background:none;box-shadow:none}
+.enhanced .pending .layer{opacity:.43}
+.enhanced .pending .reading,.enhanced .pending .grade{opacity:0}
+.enhanced .stray:not(.caught) .offender{color:var(--ink)}
+.enhanced .stray:not(.caught) .offender:before,.enhanced .stray:not(.caught) .annotation{opacity:0}
+.enhanced .stray.caught .offender:before{animation:mark .42s var(--ease)}
+@keyframes mark{from{transform:scaleX(0) rotate(-.65deg)}to{transform:scaleX(1) rotate(-.65deg)}}
+@keyframes flash{0%,100%{opacity:1}36%{opacity:.35}}
+.flash .offender:before{animation:flash .55s var(--ease)!important}
+
+/* Command Bar & Content Sections */
+.guide,.audit,.faq,.install{border-top:1px solid var(--line)}
+.section{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.4fr);gap:clamp(2rem,5vw,5rem);padding-block:clamp(3.1rem,5.6vw,5rem)}
+.section h2{font-size:clamp(2.4rem,4.3vw,3.55rem);line-height:1.04;letter-spacing:-.048em}
+.section p{color:var(--muted);text-wrap:pretty;letter-spacing:-.01em}
+.install{align-items:start}
+.install-line{gap:.85em;background:var(--cream);border:1px solid var(--ink);border-radius:10px;padding:.55rem .6rem .55rem 1.25rem;font:500 .98rem/1.45 var(--mono);letter-spacing:-.027em}
+.install-line code{min-width:0;user-select:all;overflow-wrap:anywhere;text-wrap:balance}
+.copy{gap:.45rem;background:var(--hot);color:var(--ink);border-radius:6px;justify-content:center;min-height:2.75rem;min-width:6.2rem;margin-left:auto;font:700 .93rem var(--sans);letter-spacing:-.01em;transition:transform .17s var(--ease),background-color .2s var(--ease),color .2s var(--ease)}
+.copy .icon{stroke-width:2.1}
+.copy:hover{transform:translateY(-2px);box-shadow:0 2px 0 var(--ink)}
+.copy:active{transform:translateY(0);box-shadow:none}
+.copy.copied{background:var(--mint);color:var(--pass)}
+.install-note{margin-top:.85rem;font-size:.96rem;color:var(--muted)}
+.install-note code,.faq code,.guide code,.audit code,.honesty-grid code{font-size:.91em;color:var(--ink)}
+
+/* 4 Explicit Honesty Points (from design-1 & design-3) */
+.honesty-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.5rem;margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid var(--line)}
+.honesty-item h3{font:700 .96rem/1.35 var(--sans);letter-spacing:-.015em;color:var(--ink);margin-bottom:.25rem}
+.honesty-item p{font-size:.925rem;line-height:1.48;color:var(--muted)}
+
+/* Seven Layers L0–L6 + Verbatim L4 & L6 Quotes */
+.guide h2{margin-bottom:.45em}
+.guide .intro p{max-width:22rem}
+.layers>div{display:grid;grid-template-columns:9.9rem minmax(0,1fr);gap:1.4rem;padding:1.2rem 0 1.32rem;border-top:1px solid var(--line)}
+.layers>div:first-child{border:0;padding-top:.25rem}
+.layers>div:last-child{padding-bottom:0}
+.layers dt{display:flex;gap:.9rem;font:500 1rem/1.65 var(--mono);letter-spacing:-.035em}
+.layers dt span{color:var(--red);font-weight:400}
+.layers dd{color:var(--muted);letter-spacing:-.011em;min-width:0}
+.layer-quote{margin-top:.75rem;padding:.65rem .85rem;border-left:3px solid var(--hot);background:var(--soft);border-radius:0 7px 7px 0;font:400 .83rem/1.55 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+
+/* Audit Proof Point */
+.audit{position:relative;align-items:center}
+.audit em{color:var(--hot)}
+.audit p{font-size:1.12rem;line-height:1.6}
+
+/* Plain-words FAQ */
+.faq{padding-bottom:clamp(3.25rem,7vw,6.5rem)}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:1.2rem;font-size:1.17rem;letter-spacing:-.025em;line-height:1.4;font-weight:600;padding-block:1.22rem}
+summary::-webkit-details-marker{display:none}
+details:first-child summary{padding-top:.27rem}
+summary .icon{width:1.28rem;height:1.28rem}
+details[open] .vertical{display:none}
+details[open] .icon{color:var(--red)}
+details p{padding:0 1.6rem 1.4rem 0}
+footer{border-top:1px solid var(--line);padding:2rem 0 2.6rem;font-size:.93rem;letter-spacing:-.01em;color:var(--muted)}
+footer .brand{font-size:1.37rem;color:var(--ink)}
+
+/* Responsive Breakpoints (390px to wide desktop, zero horizontal overflow) */
+@media(max-width:68rem){
+  :root{--gutter:4.5vw}
+  .hero{grid-template-columns:1.15fr 1fr}
+  .hero h1{font-size:7.1vw}
+  .hero p{font-size:1.06rem}
+  .section{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr);gap:2.2rem}
+  .layers>div{grid-template-columns:8.6rem minmax(0,1fr);gap:1rem}
+  .install-line{font-size:.915rem}
+  .bar{gap:1.05rem}
+  .actions{gap:1rem}
+  .selectors{padding-left:.8rem;gap:.35rem}
+  .pick{padding:0 .62rem}
+}
+@media(max-width:55rem){
+  .mast{height:4.55rem}
+  .hero{grid-template-columns:1.05fr 1fr;gap:.5rem}
+  .hero p{font-size:1rem}
+  .hero h1{font-size:7.1vw;margin-bottom:.32em}
+  .brand{font-size:1.67rem}
+  .bar{min-height:3.35rem;gap:.55rem;font-size:.8625rem}
+  .pick{padding:0 .5rem;gap:.4rem}
+  .term-title{font-size:.925rem}
+  .actions{gap:.6rem}
+  .action{padding-inline:.24rem}
+  .terminal{--pad:1.25rem}
+  .action span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .actions .action{width:2.15rem;justify-content:center}
+  .action .icon{width:1.22rem;height:1.22rem}
+  .section{grid-template-columns:minmax(0,1fr);gap:1.8rem}
+  .section h2{font-size:2.8rem}
+  .guide .intro p{max-width:none}
+  .install{gap:1.4rem}
+  .install-line{font-size:.96rem}
+}
+@media(max-width:43rem){
+  :root{--gutter:5.1vw}
+  .mast{height:4.2rem}
+  .license{font-size:.745rem;gap:.45rem}
+  .license b{font-size:.7125rem}
+  .brand{font-size:1.51rem}
+  .hero{display:flex;flex-direction:column;gap:1.35rem;align-items:stretch;padding:2rem 0 1.6rem}
+  .hero h1{font-size:clamp(3.15rem,12.8vw,4.32rem);line-height:.98;margin-bottom:.29em}
+  .hero p{max-width:32rem;font-size:1.04rem;line-height:1.43}
+  .hero-cmd{margin-top:1.1rem}
+  .diagram{width:min(100%,21.8rem);align-self:center}
+  .diagram .labels{font-size:19px}
+  .diagram .labels .identified{font-size:18px}
+  .terminal{--pad:1rem;box-shadow:0 2px 0 var(--ink);border-radius:10px}
+  .bar{gap:.4rem;min-height:3.2rem;padding-inline:.85rem .55rem}
+  .term-title .icon{width:1.13rem;height:1.13rem}
+  .enhanced .term-title{gap:.35rem;margin-right:.38rem}
+  .enhanced .term-title>span{text-transform:capitalize}
+  .enhanced .term-prefix{display:none}
+  .selectors{padding-left:0;gap:.45rem}
+  .selectors:before{display:none}
+  .pick{padding-inline:.38rem;font-size:.85rem}
+  .pick .status{width:.48rem}
+  .actions{gap:.08rem}
+  .run{padding-top:1.16rem}
+  .prompt{font-size:.897rem;gap:.62em;margin-bottom:.7rem}
+  .stray{gap:.62rem;margin-bottom:.72rem}
+  .swoop{width:1.75rem}
+  .annotation{gap:.4rem}
+  .annotation em{font-size:.956rem}
+  .offender{font-size:.847rem}
+  .fix{font-size:.92rem;align-items:flex-start}
+  .fix .icon{margin-top:.17em}
+  .finding,.summary{font-size:.8125rem}
+  .finding,.enhanced .fixed .finding{padding-block:.76rem}
+  .finding.split{grid-template-columns:1fr auto;row-gap:.35rem}
+  .layer{white-space:pre;font-size:.88rem}
+  .grade{margin-right:.45em;font-size:.78rem}
+  .reading{grid-area:2/1/3/3}
+  .conclusion{padding-block:1rem}
+  .result-note{align-items:flex-start;gap:.58rem}
+  .result-note>.icon{width:1.33rem;height:1.33rem;margin-top:.03rem}
+  .verdict{font-size:.875rem}
+  .summary{margin:.45rem 0 0 -1.91rem}
+  .section{padding-block:2.85rem;gap:1.4rem}
+  .section h2{font-size:2.46rem}
+  .install-line{font-size:.86rem;padding:.75rem .7rem .75rem .85rem;gap:.6rem;align-items:center}
+  .copy{font-size:.88rem;min-width:2.85rem;align-self:center}
+  .copy span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .copy .icon{width:1.35rem;height:1.35rem}
+  .honesty-grid{grid-template-columns:minmax(0,1fr);gap:1rem}
+  .install-note{font-size:.945rem}
+  .audit p,.section p,.layers dd{font-size:1rem}
+  .layers>div{grid-template-columns:1fr;gap:.25rem;padding:1rem 0 1.2rem}
+  .layers dd{padding-left:2.18rem}
+  .layers dt{font-size:1.055rem}
+  summary{font-size:1.08rem}
+  details p{padding-right:.3rem}
+  footer{font-size:.825rem}
+  footer .brand{font-size:1.22rem}
+}
+@media(max-width:34rem){
+  .pick .run-prefix{display:none}
+  .diagram{width:min(94%,19rem)}
+  .hero h1{font-size:clamp(2.7rem,13.2vw,3.95rem)}
+  .hero{gap:1rem}
+  .hero p{font-size:1rem}
+  .annotation{max-width:9rem}
+}
+@media(max-width:29rem){
+  .prompt{min-height:3em}
+}
+@media(max-width:23rem){
+  .enhanced .term-title .icon,.pick .status,.swoop,.license b{display:none}
+  .enhanced .bar{gap:0;padding-left:.6rem}
+  .offender{font-size:.8rem}
+  .install-line{font-size:.8rem}
+  .terminal{--pad:.82rem}
+}
+
+/* Reduced Motion & Print: Still, Fully Readable Document */
+@media(prefers-reduced-motion:reduce),print{
+  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .copy:hover,#replay:hover svg{transform:none}
+  .selectors,.actions,.progress{display:none}
+  .runs{display:block!important}
+  .run{display:flex!important;visibility:visible!important}
+  .run h3{display:block!important}
+  .run+.run{border-top:1px solid var(--line)!important}
+  .run *{opacity:1!important;visibility:visible!important}
+}
+@media print{
+  .copy,.action,.progress,summary svg{display:none}
+  .run,.layers>div,.conclusion,.finding,.install-line,details{break-inside:avoid}
+  .wrap{width:98%}
+  .hero{display:grid;grid-template-columns:1.1fr 1fr}
+  .hero h1{font-size:3.5rem}
+  .terminal{box-shadow:none;overflow:visible}
+  .section{padding-block:1.6rem}
+}
+</style>
+</head>
+<body>
+<svg class="glyphs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 36 36">
+      <g fill="currentColor">
+        <path d="M2 8.7 17.8 1l15.8 7.7-15.8 7.8Z"/>
+        <path d="m2 14.8 5.1-2.5 10.7 5.3 10.7-5.3 5.1 2.5-15.8 7.9Z" transform="translate(-1.5 2.3)"/>
+        <path d="m2 23.5 5.1-2.6 10.7 5.4 10.7-5.4 5.1 2.6-15.8 7.9Z" transform="translate(0 2.6)"/>
+      </g>
+    </symbol>
+    <symbol id="shell" viewBox="0 0 24 24"><path d="m4 5 6.8 6.8L4 18.6m9.5-.1h6.9"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M3.6 4.2v5.6h5.6M4.1 9a8.4 8.4 0 1 1 .6 7.1"/></symbol>
+    <symbol id="hold" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+    <symbol id="fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.8"/><path d="m8.6 8.6 6.8 6.8m-6.8 0 6.8-6.8"/></symbol>
+    <symbol id="pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.8"/><path d="m7.6 12.1 3.1 3.2 5.9-6.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4.5 12.1 5 5.2L20 6.8"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="13" rx="2"/><path d="M15.5 5V4a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 4v10A1.5 1.5 0 0 0 5 15.5h.9"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="mast">
+    <div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Plugpass</div>
+    <div class="license">Free &amp; open source <b>MIT</b></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="lead">
+        <h1>Find the layer<br>that <em>broke.</em></h1>
+        <p>Plugpass checks an MCP server and tells you which layer broke — and whether a real AI in a real host can actually call its tools.</p>
+        <div class="install-line hero-cmd" data-cmd-box>
+          <code tabindex="0">npx plugpass check -- &lt;server command&gt;</code>
+          <button type="button" class="copy" title="Copy command" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+        </div>
+      </div>
+
+      <svg class="diagram" viewBox="0 0 520 344" fill="none" stroke="#191813" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="diagram-title">
+        <title id="diagram-title">Seven layers of an MCP server, with the stream layer, L1, singled out.</title>
+        <defs>
+          <pattern id="stipple" width="4" height="4" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r=".74" stroke="none" fill="#191813"/>
+            <circle cx="3" cy="3" r=".74" stroke="none" fill="#191813"/>
+          </pattern>
+          <pattern id="shade" patternUnits="userSpaceOnUse" width="4" height="6" patternTransform="rotate(27)">
+            <path d="M1 0v6" stroke-width="1.25"/>
+          </pattern>
+          <pattern id="shadow" width="5.2" height="5.2" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r=".72" stroke="none" fill="#595852"/>
+          </pattern>
+          <path id="surface" d="M125 68.5 246 12.2Q257 7.2 268 12.2L389 68.5Q400 73.5 389 78.5L268 135Q257 140 246 135L125 78.5Q114 73.5 125 68.5Z"/>
+          <path id="shell-side" d="M119.5 73.5v13q0 3 5.5 5.4l121 56q11 5.2 22 0l121-56q5.5-2.4 5.5-5.4v-13"/>
+          <path id="shaded-side" d="M257 137.5v12.9q5.5 0 11-2.5l121-56q5.5-2.4 5.5-5.4v-13q0 2.6-5.5 5L268 135q-5.5 2.5-11 2.5Z"/>
+          <g id="plate">
+            <use href="#shell-side"/>
+            <use href="#shaded-side" fill="url(#shade)" stroke="none"/>
+            <use href="#surface"/>
+            <path d="M125 85.5v-2M389 85.5v-2" stroke-width="1.1"/>
+            <g transform="matrix(1 .466 0 1 134 88)" stroke-width="1.5">
+              <circle cx="3" cy="3.3" r="2.1" fill="#191813"/>
+              <circle cx="11" cy="3.3" r="2.1" fill="none"/>
+              <path d="M62 1v4.6M66 1v4.6M70 1v4.6M74 1v4.6M78 1v4.6M82 1v4.6M86 1v4.6M90 1v4.6M94 1v4.6M98 1v4.6" fill="none"/>
+            </g>
+            <path d="M250 141v4m5-3v4" opacity=".55" stroke-width="1.15"/>
+          </g>
+          <g id="stack-slice">
+            <use href="#plate" fill="#fffdf5"/>
+            <use href="#surface" fill="url(#stipple)" opacity=".55" stroke="none"/>
+          </g>
+          <path id="wire" d="M170 86C126 95 99 91 81 111 49 147 109 166 114 137 119 94 50 121 50 183 50 245 85 276 133 253"/>
+          <path id="wire-glint" d="M170 84C126 93 97 89 79 109 47 145 107 164 112 135 117 92 48 119 48 181 48 243 83 274 131 251"/>
+          <g id="corner"><ellipse rx="4.8" ry="2.4" stroke-width="1.25"/><path d="m-2.6 1 5.2-2" stroke-width="1.15"/></g>
+        </defs>
+        <path d="m107 262 141-65 166 74-140 66q-11 4-23 0Z" fill="url(#shadow)" stroke="none" opacity=".67"/>
+        <g class="travels">
+          <use href="#wire" stroke-width="10"/>
+          <use href="#wire-glint" stroke-width="1.25" stroke="#fffdf5" opacity=".88"/>
+        </g>
+        <g class="seat">
+          <use href="#stack-slice" y="176"/>
+        </g>
+        <path d="M120 170v65m274-65v65M257 231v74" stroke-width="1.2" stroke-dasharray="4 5" opacity=".7"/>
+        <g class="travels">
+          <g class="fault">
+            <use href="#plate" y="138" fill="#fffdf5"/>
+            <use class="lit" href="#plate" y="138" fill="#fc4827"/>
+            <use class="seated" href="#surface" y="138" fill="url(#stipple)" stroke="none" fill-opacity=".55"/>
+            <path d="M109 260Q121 259 133 253" stroke-width="10"/>
+            <path d="M107 258Q119 257 131 251" stroke="#fffdf5" stroke-width="1.2" opacity=".88"/>
+            <g transform="translate(165 243)">
+              <path d="m-5-14 23 11v15L-5 1Z" fill="#191813"/>
+              <path fill="#fffdf5" d="m-3-10 17 8-28 14-18-9Z"/>
+              <path d="m-30 4 16 8v10l-16-8Z" fill="#191813"/>
+              <path d="m-14 12 28-14V8l-28 14Z" fill="#fffdf5"/>
+              <path d="m-7 9 15-7m-15 11 15-7m-29-8 15 8m-20-5 15 8" stroke-width="1.3"/>
+              <path d="m-29 7-10 5 9 6 10-5Z" fill="#191813"/>
+              <path d="m-34 11 4 3" stroke="#fffdf5" stroke-width="1.25"/>
+            </g>
+          </g>
+        </g>
+        <g fill="#fffdf5">
+          <use href="#stack-slice" y="100"/>
+          <use href="#stack-slice" y="75"/>
+          <use href="#stack-slice" y="50"/>
+          <use href="#stack-slice" y="25"/>
+          <use href="#plate"/>
+          <use href="#corner" x="145" y="73.5"/><use href="#corner" x="369" y="73.5"/>
+          <use href="#corner" x="257" y="22"/><use href="#corner" x="257" y="125"/>
+        </g>
+        <g transform="matrix(1 .466 -1 .466 257 72)">
+          <path class="terminal-mark" d="M-31-16-10 5l-21 21M3 22h35" stroke-width="8.5" stroke-linejoin="miter" stroke-linecap="square"/>
+          <path d="M-21-48h41m-41 5h41m-41 5h41" stroke-width="1.7"/>
+        </g>
+        <g class="rays" stroke="#fc4827" stroke-width="3.7">
+          <path d="M53 198 39 183m26 11 2-14m-22 32-21-3"/>
+        </g>
+        <g class="leaders">
+          <path d="M403 80h31m-31 25h31m-31 25h31m-31 25h31m-31 25h31m-31 74h31"/>
+        </g>
+        <g class="labels">
+          <text x="444" y="85">L6</text><text x="444" y="110">L5</text>
+          <text x="444" y="135">L4</text><text x="444" y="160">L3</text>
+          <text x="444" y="185">L2</text><text x="444" y="259">L0</text>
+          <g class="signal">
+            <g class="lit">
+              <path d="M356 231h38l17-8h23" fill="none" stroke="#fc4827" stroke-width="1.65"/>
+              <circle cx="356" cy="231" r="3.25" fill="#fc4827"/>
+              <text class="identified" x="444" y="228">L1</text>
+              <text class="identified" x="469" y="228" font-size="14" style="letter-spacing:-.5px">stream</text>
+            </g>
+            <g class="seated">
+              <path d="M403 233h31" stroke="#216340" stroke-width="1.65"/>
+              <circle cx="403" cy="233" r="3.25" fill="#216340"/>
+              <text x="444" y="238" fill="#216340">L1</text>
+              <path d="m473 231 4 4 9-10" fill="none" transform="translate(0 2)" stroke="#216340" stroke-width="2.4"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <section class="terminal" id="demo" aria-labelledby="demo-name" aria-describedby="demo-description">
+      <div class="bar">
+        <h2 class="term-title" id="demo-name"><svg class="icon" aria-hidden="true"><use href="#shell"/></svg><span><span class="term-prefix">Terminal </span>demo</span></h2>
+        <div class="selectors" role="group" aria-label="Inspect a complete run" hidden>
+          <button type="button" class="pick" id="broken-button" aria-controls="broken" aria-pressed="true" aria-label="Show run 1, broken"><i class="status"></i><span><span class="run-prefix">Run 1 · </span>Broken</span></button>
+          <button type="button" class="pick" id="fixed-button" aria-controls="fixed" aria-pressed="false" aria-label="Show run 2, fixed"><i class="status"></i><span><span class="run-prefix">Run 2 · </span>Fixed</span></button>
+        </div>
+        <div class="actions" hidden>
+          <button type="button" class="action" id="pause" title="Pause demo" aria-label="Pause demo"><svg class="icon" aria-hidden="true"><use href="#hold"/></svg><span>Pause</span></button>
+          <button type="button" class="action" id="replay" title="Replay both runs" aria-label="Replay both runs"><svg class="icon" aria-hidden="true"><use href="#again"/></svg><span>Replay</span></button>
+        </div>
+      </div>
+      <div class="progress" aria-hidden="true"></div>
+      <p class="visually-hidden" id="demo-description">A simulation using captured Plugpass output. A stray log on stdout breaks the first run. Moving it to stderr fixes the second.</p>
+      <p class="visually-hidden" id="demo-status" role="status"></p>
+      <div class="runs">
+        <article class="run broken" id="broken" aria-label="Run 1 · Broken">
+          <h3>Run 1 · Broken</h3>
+          <p class="prompt"><code class="cmd">npx plugpass check -- node weather-server.js</code></p>
+          <div class="stray">
+            <code class="offender">Loading config...</code>
+            <span class="annotation">
+              <svg class="swoop" viewBox="0 0 54 24" aria-hidden="true"><path d="M52 4Q33 21 3 13m7-6-8 6 7 8"/></svg>
+              <em>A stray log on stdout</em>
+            </span>
+          </div>
+          <div class="result-set">
+            <div class="finding">L0 launch    PASS  started and stayed up</div>
+            <div class="finding bad">L1 stream    FAIL  1 non-protocol line(s) on stdout. First offender: "Loading config..." — hosts read stdout as the protocol stream; this corrupts the session and strict hosts fail to load the server, silently.</div>
+            <div class="finding">L2 handshake PASS  initialize OK — weather v1.0.0, protocol 2026-07-28; tools/list OK — 1 tool(s)</div>
+            <div class="finding">L3 schema    PASS  1 tool(s) checked — every tool is described, every parameter is named and described</div>
+            <div class="finding bad">L5 profiles  FAIL  strict: FAIL — stdoutTolerance fail: 1 non-protocol line(s) on stdout · lenient: PASS — warning only</div>
+          </div>
+          <div class="conclusion">
+            <div class="result-note">
+              <svg class="icon" aria-hidden="true"><use href="#fail"/></svg>
+              <div>
+                <p class="verdict">VERDICT: NOT GREEN — see failing layer above</p>
+                <p class="summary">plugpass: NOT GREEN · 3/5 layers pass · failed: L1 stream, L5 profiles</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="run fixed" id="fixed" aria-label="Run 2 · Fixed">
+          <h3>Run 2 · Fixed</h3>
+          <p class="prompt"><code class="cmd">npx plugpass check -- node weather-server.js</code></p>
+          <div class="fix">
+            <svg class="icon" aria-hidden="true"><use href="#check"/></svg>
+            <span><em>The fix</em> &nbsp; Moved <code>Loading config...</code> from <code>stdout</code> to <code>stderr</code>.</span>
+          </div>
+          <div class="result-set">
+            <div class="finding">L0 launch    PASS  started and stayed up</div>
+            <div class="finding">L1 stream    PASS  stdout carried 2 line(s), all valid JSON-RPC</div>
+            <div class="finding">L2 handshake PASS  initialize OK — weather v1.0.0, protocol 2026-07-28; tools/list OK — 1 tool(s)</div>
+            <div class="finding">L3 schema    PASS  1 tool(s) checked — every tool is described, every parameter is named and described</div>
+          </div>
+          <div class="conclusion">
+            <div class="result-note">
+              <svg class="icon" aria-hidden="true"><use href="#pass"/></svg>
+              <div>
+                <p class="verdict">VERDICT: GREEN — all layers pass</p>
+                <p class="summary">plugpass: GREEN · 4/4 layers pass · weather v1.0.0 · 1 tool(s)</p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section install" aria-labelledby="start">
+      <div class="intro">
+        <h2 id="start">Run it locally.</h2>
+        <p>Put the command that starts your server after the <code>--</code>.</p>
+      </div>
+      <div>
+        <div class="install-line" data-cmd-box>
+          <code id="command" tabindex="0">npx plugpass check -- &lt;server command&gt;</code>
+          <button type="button" class="copy" title="Copy command" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+        </div>
+        <p class="install-note" id="install-note" role="status">Replace <code>&lt;server command&gt;</code> with the command that starts your server.</p>
+        <div class="honesty-grid">
+          <div class="honesty-item">
+            <h3>Runs fully local</h3>
+            <p>Runs entirely on your own machine — no account, no uploads.</p>
+          </div>
+          <div class="honesty-item">
+            <h3>Zero runtime dependencies</h3>
+            <p>Nothing extra gets pulled in when you run it.</p>
+          </div>
+          <div class="honesty-item">
+            <h3>Bring your own model</h3>
+            <p>Eval uses Anthropic, OpenAI, or local Ollama — nothing phones home.</p>
+          </div>
+          <div class="honesty-item">
+            <h3>Free and open source (MIT)</h3>
+            <p>No paywalls, no accounts, MIT licensed.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section guide" aria-labelledby="layers">
+      <div class="intro">
+        <h2 id="layers">The seven layers.</h2>
+        <p>A server can pass every handshake and still be unusable; Plugpass finds the layer where it actually fails.</p>
+      </div>
+      <dl class="layers">
+        <div>
+          <dt><span>L0</span> launch</dt>
+          <dd>Does it start at all?</dd>
+        </div>
+        <div>
+          <dt><span>L1</span> stream</dt>
+          <dd>Is stdout pure protocol, or is something printing into it?</dd>
+        </div>
+        <div>
+          <dt><span>L2</span> handshake</dt>
+          <dd>Does it answer initialize and list its tools?</dd>
+        </div>
+        <div>
+          <dt><span>L3</span> schema</dt>
+          <dd>Are the tool schemas something a model can actually use?</dd>
+        </div>
+        <div>
+          <dt><span>L4</span> eval</dt>
+          <dd>
+            A real model (bring your own: Anthropic, OpenAI, or local Ollama) tries to call the tools for real.
+            <div class="layer-quote">do_thing: never attempted — description failed — the model never called this tool — its description ("does stuff") gives a model nothing to act on</div>
+          </dd>
+        </div>
+        <div>
+          <dt><span>L5</span> profiles</dt>
+          <dd>The same session replayed under host behavior profiles (strict, claude-style, cursor-style, lenient).</dd>
+        </div>
+        <div>
+          <dt><span>L6</span> auth</dt>
+          <dd>
+            For remote servers, walks the OAuth discovery chain step by step and names the step that breaks.
+            <div class="layer-quote">auth chain broken at step 2 (authorization-server metadata)</div>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="section audit" aria-labelledby="audit">
+      <h2 id="audit"><em>91</em> tests now pass.</h2>
+      <p>Before launch, three independent AIs red-teamed Plugpass in an audited run; they found real bugs (including cases where it wrongly said <code>GREEN</code>); every agreed finding was fixed and covered by regression tests — 91 tests now pass.</p>
+    </section>
+
+    <section class="section faq" aria-labelledby="questions">
+      <h2 id="questions">Common questions.</h2>
+      <div>
+        <details open>
+          <summary>What is an MCP server?<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/><path class="vertical" d="M12 4v16"/></svg></summary>
+          <p>It’s a small program that gives an AI assistant tools it can use — such as looking up a weather forecast, querying data, or running an action. MCP is the shared protocol the assistant (the host) and the server use to talk.</p>
+        </details>
+        <details>
+          <summary>Why would a server pass its handshake and still fail?<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/><path class="vertical" d="M12 4v16"/></svg></summary>
+          <p>Answering <code>initialize</code> and listing tools only proves the handshake works. A server can still break because a stray log line polluted <code>stdout</code>, because tool descriptions give a model nothing to act on, or because a strict host profile rejects behavior a lenient host tolerates.</p>
+        </details>
+        <details>
+          <summary>What do I need installed?<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/><path class="vertical" d="M12 4v16"/></svg></summary>
+          <p>Node.js with <code>npx</code> and whatever runtime your own server uses. Plugpass itself has zero runtime dependencies. If you run the L4 eval layer, you also bring your own model from Anthropic, OpenAI, or local Ollama.</p>
+        </details>
+        <details>
+          <summary>Does it send my code anywhere?<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/><path class="vertical" d="M12 4v16"/></svg></summary>
+          <p>No. Plugpass runs entirely on your own machine with no account and no uploads, and nothing phones home. L4 eval only talks to the model provider you choose — or stays completely local if you use Ollama.</p>
+        </details>
+        <details>
+          <summary>What does it cost?<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/><path class="vertical" d="M12 4v16"/></svg></summary>
+          <p>Nothing. Plugpass is free and open source under the MIT license.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Plugpass</span>
+    <span>Free &amp; open source · MIT license</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const note = document.querySelector('#install-note');
+  const initialNote = note.cloneNode(true);
+  const copyButtons = Array.from(document.querySelectorAll('.copy'));
+
+  function selectCode(codeEl) {
+    codeEl.focus({preventScroll:true});
+    const range = document.createRange();
+    range.selectNodeContents(codeEl);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  copyButtons.forEach((btn) => {
+    const box = btn.closest('[data-cmd-box]');
+    const codeEl = box.querySelector('code');
+    const labelEl = btn.querySelector('span');
+    const useEl = btn.querySelector('use');
+    let timer;
+
+    btn.addEventListener('click', async () => {
+      clearTimeout(timer);
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent);
+        ok = true;
+      } catch (ignored) {
+        try {
+          selectCode(codeEl);
+          ok = document.execCommand('copy');
+          if (ok) {
+            window.getSelection().removeAllRanges();
+            btn.focus({preventScroll:true});
+          }
+        } catch (ignored2) { ok = false; }
+      }
+      if (ok) {
+        btn.classList.add('copied');
+        labelEl.textContent = 'Copied';
+        useEl.setAttribute('href','#check');
+        note.textContent = 'Command copied to the clipboard.';
+      } else {
+        selectCode(codeEl);
+        note.textContent = 'Select Copy on your device, or press Ctrl+C or ⌘C.';
+      }
+      timer = setTimeout(() => {
+        labelEl.textContent = 'Copy';
+        useEl.setAttribute('href','#copy');
+        btn.classList.remove('copied');
+        note.replaceChildren(...initialNote.cloneNode(true).childNodes);
+      }, ok ? 2200 : 7000);
+    });
+  });
+})();
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, parent = document) => parent.querySelector(s);
+  const $$ = (s, parent = document) => Array.from(parent.querySelectorAll(s));
+  const demo = $('#demo');
+  const page = document.body;
+  const staticPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const runs = $$('.run');
+  const picks = $$('.pick');
+  const pause = $('#pause');
+  const replay = $('#replay');
+  const progress = $('.progress');
+  const status = $('#demo-status');
+  const stray = $('.stray');
+  const fix = $('.fix');
+  const commands = $$('.cmd');
+  const text = commands[0].textContent;
+  const offender = $('.offender').textContent;
+  const annotation = $('.annotation em');
+  const originalNote = annotation.textContent;
+  const rows = runs.map(run => $$('.finding',run));
+  const conclusions = $$('.conclusion');
+  const timings = [[1600,2210,3100,3720,4410],[13900,14260,14620,14980]];
+  const endAt = [5100,15420];
+  const moveAt = 11400;
+  const restartAt = 13200;
+  const total = 15950;
+  const ease = 'cubic-bezier(.21,.78,.21,1)';
+  const pop = 'cubic-bezier(.18,1.35,.48,1)';
+  const pending = [...rows.flat(),...conclusions,stray,fix];
+  let frame = null, previous = 0, clock = 0, active = 0;
+  let playing = false, running = false, repaired = false, intersecting = true;
+  let observer;
+  const animations = new Set();
+
+  function span(cls, content) {
+    const el = document.createElement('span');
+    el.className = cls;
+    el.textContent = content;
+    return el;
+  }
+  for (const row of rows.flat()) {
+    const parts = row.textContent.match(/^(L\d \w+ +)((?:PASS|FAIL)  )(.*)$/);
+    if (!parts) return;
+    const desc = span('reading', parts[3]);
+    const at = parts[3].indexOf(offender);
+    if (at !== -1) {
+      desc.replaceChildren(parts[3].slice(0,at),span('match',offender),parts[3].slice(at+offender.length));
+    }
+    row.replaceChildren(span('layer',parts[1]),span('grade',parts[2]),desc);
+    row.classList.add('split');
+  }
+
+  function animate(node, keyframes, duration, easing = ease, delay = 0) {
+    if (staticPreference.matches || !node.animate) return;
+    const animation = node.animate(keyframes,{duration,easing,delay,fill:'backwards'});
+    animations.add(animation);
+    animation.onfinish = animation.oncancel = () => animations.delete(animation);
+  }
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = null;
+    previous = 0;
+    animations.forEach(a => a.cancel());
+    animations.clear();
+  }
+  function setPauseLabel(hold) {
+    const word = hold ? 'Pause' : 'Resume';
+    pause.setAttribute('aria-label',word+' demo');
+    pause.title = word+' demo';
+    $('span',pause).textContent = word;
+    $('use',pause).setAttribute('href',hold ? '#hold' : '#play');
+  }
+  function setControls(on) {
+    $('.selectors').hidden = $('.actions').hidden = !on;
+    demo.classList.toggle('enhanced',on);
+  }
+  function select(index) {
+    active = index;
+    runs.forEach((run,i) => {
+      run.setAttribute('aria-hidden', String(i !== index));
+      picks[i].setAttribute('aria-pressed',String(i === index));
+    });
+  }
+  function reveal(node) {
+    if (!node.classList.contains('pending')) return false;
+    node.classList.remove('pending');
+    node.removeAttribute('aria-hidden');
+    return true;
+  }
+  function resolve(row) {
+    if (!reveal(row)) return;
+    const failed = row.classList.contains('bad');
+    animate($('.layer',row),[{opacity:.43},{opacity:1}],180);
+    animate($('.grade',row),[
+      {opacity:0,transform:'translateY(-5px) scale(1.65) rotate(-5deg)'},
+      {opacity:1,transform:'translateY(0) scale(.93) rotate(0deg)',offset:.65},
+      {opacity:1,transform:'scale(1)'}
+    ],failed ? 350 : 290, ease);
+    animate($('.reading',row),[{opacity:0,transform:'translateX(-6px)'},{opacity:1,transform:'translateX(0)'}],295,ease,80);
+  }
+  function type(index, time, duration) {
+    const cmd = commands[index];
+    const length = Math.min(text.length,Math.floor(text.length * Math.max(0,time) / duration));
+    if (cmd.textContent.length !== length) cmd.textContent = text.slice(0,length);
+    cmd.parentElement.classList.toggle('typing',length < text.length);
+  }
+  function reset() {
+    cancel();
+    page.classList.remove('found','repaired');
+    repaired = false;
+    annotation.textContent = originalNote;
+    stray.classList.remove('flash','caught');
+    commands.forEach(cmd => {
+      cmd.textContent = text;
+      cmd.parentElement.classList.remove('typing');
+    });
+    pending.forEach(reveal);
+    status.textContent = '';
+    progress.style.transform = 'scaleX(0)';
+    playing = running = false;
+    pause.hidden = true;
+  }
+  function still() {
+    reset();
+    setControls(false);
+    runs.forEach(run => run.removeAttribute('aria-hidden'));
+    stray.classList.add('caught');
+    $$('details').forEach(q => q.open = true);
+  }
+  function readRun(i) {
+    reset();
+    select(i);
+    stray.classList.add('caught');
+    page.classList.toggle('repaired',i === 1);
+    status.textContent = $('.summary',runs[i]).textContent;
+  }
+  function conclude(i) {
+    if (!reveal(conclusions[i])) return;
+    if (!i) stray.classList.add('flash');
+    animate($('.result-note',conclusions[i]),[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],360);
+    animate($('.icon',conclusions[i]),[{opacity:0,transform:'scale(.55)'},{opacity:1,transform:'scale(1)'}],400,pop);
+    status.textContent = $('.summary',runs[i]).textContent;
+  }
+  function stage() {
+    const time = clock;
+    if (time >= restartAt && active === 0) {
+      select(1);
+      animate(runs[1],[{opacity:.3,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],330);
+      reveal(fix);
+      status.textContent = 'The log now goes to stderr. Checking the same server again.';
+    }
+    if (active === 0) {
+      type(0,time,1130);
+      if (time >= 1250 && reveal(stray)) {
+        animate($('.offender'),[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'translateY(0)'}],210);
+      }
+      if (time >= timings[0][1] && !stray.classList.contains('caught')) {
+        stray.classList.add('caught');
+        page.classList.add('found');
+        animate($('.annotation'),[{opacity:0,transform:'translateX(14px)'},{opacity:1,transform:'translateX(0)'}],400,pop,95);
+        status.textContent = 'L1 stream failed. The log line Loading config... was on stdout.';
+      }
+      if (time >= moveAt && !repaired) {
+        repaired = true;
+        page.classList.add('repaired');
+        annotation.textContent = 'Move the log to stderr';
+        animate($('.annotation'),[{opacity:0,transform:'translateX(-7px)'},{opacity:1,transform:'translateX(0)'}],310);
+        animate($('.offender'),[{transform:'translateX(0)'},{transform:'translateX(10px)'},{transform:'translateX(0)'}],610);
+      }
+    } else {
+      type(1,time-restartAt,550);
+    }
+    timings[active].forEach((due,i) => { if (time >= due) resolve(rows[active][i]); });
+    if (time >= endAt[active]) conclude(active);
+    progress.style.transform = 'scaleX(' + Math.min(time/total,1) + ')';
+    if (time >= total) {
+      playing = running = false;
+      if (document.activeElement === pause) replay.focus({preventScroll:true});
+      pause.hidden = true;
+      progress.style.transform = 'scaleX(0)';
+    }
+  }
+  function tick(now) {
+    frame = null;
+    if (!playing || !running || document.hidden || !intersecting) return;
+    if (previous) clock += Math.min(110, now - previous);
+    previous = now;
+    try { stage(); } catch (err) { still(); return; }
+    if (running) frame = requestAnimationFrame(tick);
+  }
+  function sync() {
+    const live = playing && running && !document.hidden && intersecting;
+    if (!live) {
+      cancelAnimationFrame(frame);
+      frame = null;
+      previous = 0;
+      animations.forEach(a => a.pause());
+    } else if (frame === null) {
+      animations.forEach(a => a.play());
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  function start() {
+    if (staticPreference.matches) { still(); return; }
+    reset();
+    select(0);
+    pending.forEach(item => {
+      item.classList.add('pending');
+      item.setAttribute('aria-hidden','true');
+    });
+    clock = 0;
+    type(0,0,1130);
+    setControls(true);
+    pause.hidden = false;
+    playing = running = true;
+    setPauseLabel(true);
+    sync();
+  }
+  picks.forEach((button,i) => button.addEventListener('click',() => readRun(i)));
+  pause.addEventListener('click',() => {
+    if (!running) return;
+    playing = !playing;
+    setPauseLabel(playing);
+    sync();
+  });
+  replay.addEventListener('click',start);
+  document.addEventListener('visibilitychange',sync);
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(([entry]) => {
+      intersecting = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(demo);
+  }
+  function mode() {
+    if (staticPreference.matches) {
+      still();
+    } else start();
+  }
+  if (staticPreference.addEventListener) staticPreference.addEventListener('change',mode);
+  else staticPreference.addListener(mode);
+  let printState;
+  window.addEventListener('beforeprint',() => {
+    printState = $$('details').map(q => q.open);
+    still();
+  });
+  window.addEventListener('afterprint',() => {
+    if (!printState) return;
+    $$('details').forEach((q,i) => q.open = printState[i]);
+    if (!staticPreference.matches) { setControls(true); readRun(active); }
+  });
+  try { mode(); } catch (err) { still(); }
+})();
+</script>
+</body>
+</html>
