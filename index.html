@@ -171,6 +171,14 @@ svg{display:block;flex-shrink:0}
 .copy:active{transform:translateY(0);box-shadow:none}
 .copy.copied{background:var(--mint);color:var(--pass)}
 .install-note{margin-top:.85rem;font-size:.96rem;color:var(--muted)}
+.hero-example{margin-top:.8rem;font-size:.95rem;color:var(--muted)}
+.hero-example code{font-family:var(--mono);font-size:.88em;color:var(--ink)}
+.model-setup{margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid var(--line)}
+.model-setup h3{font:700 .96rem/1.35 var(--sans);letter-spacing:-.015em;color:var(--ink);margin-bottom:.5rem}
+.model-setup ul{list-style:none;display:grid;gap:.4rem}
+.model-setup li{font-size:.925rem;line-height:1.48;color:var(--muted)}
+.model-setup code{font-size:.91em;color:var(--ink)}
+.model-setup a,.audit a{color:var(--ink);text-decoration-color:var(--hot);text-underline-offset:3px}
 .install-note code,.faq code,.guide code,.audit code,.honesty-grid code{font-size:.91em;color:var(--ink)}
 
 /* 4 Explicit Honesty Points (from design-1 & design-3) */
@@ -381,6 +389,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
           <code tabindex="0">npx plugpass check -- &lt;server command&gt;</code>
           <button type="button" class="copy" title="Copy command" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
         </div>
+        <p class="hero-example">Example: <code>npx plugpass check -- npx @modelcontextprotocol/server-everything</code> — the official reference MCP server.</p>
       </div>
 
       <svg class="diagram" viewBox="0 0 520 344" fill="none" stroke="#191813" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="diagram-title">
@@ -567,7 +576,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
           <code id="command" tabindex="0">npx plugpass check -- &lt;server command&gt;</code>
           <button type="button" class="copy" title="Copy command" aria-label="Copy command"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
         </div>
-        <p class="install-note" id="install-note" role="status">Replace <code>&lt;server command&gt;</code> with the command that starts your server.</p>
+        <p class="install-note" id="install-note" role="status">Replace <code>&lt;server command&gt;</code> with the command that starts your server — for the official reference server, that is <code>npx @modelcontextprotocol/server-everything</code>.</p>
         <div class="honesty-grid">
           <div class="honesty-item">
             <h3>Runs fully local</h3>
@@ -585,6 +594,15 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
             <h3>Free and open source (MIT)</h3>
             <p>No paywalls, no accounts, MIT licensed.</p>
           </div>
+        </div>
+        <div class="model-setup">
+          <h3>Using the model eval (L4)</h3>
+          <ul>
+            <li><b>Local Ollama</b> — nothing to set up: if Ollama is running, <code>--eval</code> just works.</li>
+            <li><b>Anthropic</b> — set <code>ANTHROPIC_API_KEY</code> in your environment.</li>
+            <li><b>OpenAI</b> — set <code>OPENAI_API_KEY</code> in your environment.</li>
+          </ul>
+          <p class="install-note">Keys stay on your machine and go only to the provider you chose. Full details in the <a href="https://github.com/Rico-Rodriguez/plugpass">README</a>.</p>
         </div>
       </div>
     </section>
@@ -634,7 +652,7 @@ footer .brand{font-size:1.37rem;color:var(--ink)}
 
     <section class="section audit" aria-labelledby="audit">
       <h2 id="audit"><em>91</em> tests now pass.</h2>
-      <p>Before launch, three independent AIs red-teamed Plugpass in an audited run; they found real bugs (including cases where it wrongly said <code>GREEN</code>); every agreed finding was fixed and covered by regression tests — 91 tests now pass.</p>
+      <p>Before launch, three independent AIs red-teamed Plugpass in an audited run; they found real bugs (including cases where it wrongly said <code>GREEN</code>); every agreed finding was fixed and covered by regression tests — 91 tests now pass. The run was orchestrated with Ricommit — <a href="https://tool.ricommit.com">tool.ricommit.com</a>.</p>
     </section>
 
     <section class="section faq" aria-labelledby="questions">
