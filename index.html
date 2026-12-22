@@ -397,6 +397,41 @@ html.motion .layers>div:nth-child(7).rv-in{transition-delay:.3s}
   .terminal{box-shadow:none;overflow:visible}
   .section{padding-block:1.6rem}
 }
+
+/* Open UI pattern pass — interaction patterns adapted from the Open UI
+   library (github.com/21ar/open-ui), mapped to this page's own tokens:
+   Pool appsites/023 (header stays anchored while content scrolls under it),
+   Cosmos appsites/058 (scroll position drives the active section),
+   Stripe Sessions appsites/053 (cards gain depth on interaction),
+   Skiper UI appsites/004 (accordion: fluid height + content fade),
+   Duolingo snippets/078 + Opal snippets/073 (copy success: spring pop,
+   hold, settle back). Motion dies under the reduced-motion block above
+   and the explicit guard at the end of this block. */
+.mast{position:sticky;top:0;z-index:60;background:var(--paper);transition:border-color .3s var(--ease),box-shadow .3s var(--ease)}
+.mast.scrolled{border-bottom-color:#aba99f;box-shadow:0 16px 30px -24px rgba(25,24,19,.5)}
+section[id],h2[id]{scroll-margin-top:6.6rem}
+[tabindex="-1"]:focus:not(:focus-visible){outline:none}
+.mast-nav a.active{color:var(--ink);font-weight:700}
+.mast-nav a.active:after{transform:scaleX(1)}
+.honesty-item{border:1px solid var(--line);border-radius:10px;background:var(--cream);padding:1rem 1.1rem;transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s var(--ease)}
+.honesty-item:focus-within{border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.layers>div{transition:background-color .25s var(--ease)}
+.layers dt span{transition:color .25s var(--ease)}
+@media(hover:hover) and (pointer:fine){
+  .honesty-item:hover{transform:translateY(-3px);border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+  .layers>div:hover{background:var(--soft)}
+  .layers>div:hover dt span{color:var(--hot)}
+}
+details,details::details-content{interpolate-size:allow-keywords}
+details::details-content{opacity:0;height:0;overflow:clip;transition:content-visibility .38s allow-discrete,height .38s var(--ease),opacity .38s var(--ease)}
+details[open]::details-content{opacity:1;height:auto}
+@keyframes copypop{0%{transform:scale(1)}38%{transform:scale(1.07)}68%{transform:scale(.985)}100%{transform:scale(1)}}
+.copy.copied{animation:copypop .5s var(--pop)}
+.copy.copied .icon{animation:copypop .5s var(--pop)}
+@media(prefers-reduced-motion:reduce){
+  .mast,.honesty-item,.layers>div,.layers dt span,details::details-content{transition:none}
+  .copy.copied,.copy.copied .icon{animation:none}
+}
 </style>
 </head>
 <body>
@@ -786,6 +821,8 @@ html.motion .layers>div:nth-child(7).rv-in{transition-delay:.3s}
         } catch (ignored2) { ok = false; }
       }
       if (ok) {
+        btn.classList.remove('copied');
+        void btn.offsetWidth;
         btn.classList.add('copied');
         labelEl.textContent = 'Copied';
         useEl.setAttribute('href','#check');
@@ -1090,6 +1127,63 @@ html.motion .layers>div:nth-child(7).rv-in{transition-delay:.3s}
     });
   }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });
   targets.forEach((el) => io.observe(el));
+})();
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const mast = document.querySelector('.mast');
+  if (mast) {
+    let ticking = false;
+    const sync = () => {
+      ticking = false;
+      mast.classList.toggle('scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(sync); }
+    }, {passive:true});
+    sync();
+  }
+  const links = Array.from(document.querySelectorAll('.mast-nav a[href^="#"]'));
+  if (!links.length) return;
+  const navIds = new Set(links.map((a) => a.getAttribute('href').slice(1)));
+  const setActive = (id) => {
+    links.forEach((a) => {
+      const on = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  };
+  const sections = Array.from(document.querySelectorAll('main section'));
+  if ('IntersectionObserver' in window && sections.length) {
+    const spy = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const sec = entry.target;
+        let id = sec.id;
+        if (!navIds.has(id)) {
+          const heading = sec.querySelector('h2[id]');
+          id = heading ? heading.id : null;
+        }
+        setActive(navIds.has(id) ? id : null);
+      });
+    }, {rootMargin:'-38% 0px -55% 0px'});
+    sections.forEach((sec) => spy.observe(sec));
+  }
+  links.forEach((a) => {
+    a.addEventListener('click', () => {
+      const target = document.getElementById(a.getAttribute('href').slice(1));
+      if (!target) return;
+      target.setAttribute('tabindex', '-1');
+      window.setTimeout(() => {
+        if (document.activeElement === a || document.activeElement === document.body) {
+          target.focus({preventScroll:true});
+        }
+      }, 700);
+    });
+  });
 })();
 </script>
 </body>
